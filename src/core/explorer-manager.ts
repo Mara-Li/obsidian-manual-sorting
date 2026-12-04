@@ -2,7 +2,11 @@ import { mountIndicator } from '@/ui/indicator'
 import { initLog } from '@/utils'
 import type Flexplorer from '@/plugin'
 
-const EXPLORER_SELECTOR = '[data-type="file-explorer"] > .nav-files-container'
+// Obsidian 1.16+ wraps the list in `.view-content` (the file explorer became an `ItemView`)
+const EXPLORER_SELECTOR = [
+	'[data-type="file-explorer"] > .nav-files-container',
+	'[data-type="file-explorer"] > .view-content > .nav-files-container',
+].join(', ')
 
 export class ExplorerManager {
 	private readonly log = initLog('EXPLORER MANAGER', '#FF3B55')
@@ -22,9 +26,14 @@ export class ExplorerManager {
 		const observer = new MutationObserver(mutations => {
 			for (const mutation of mutations) {
 				for (const node of mutation.addedNodes) {
-					if (node.instanceOf(HTMLElement) && node.matches(EXPLORER_SELECTOR)) {
+					if (!node.instanceOf(HTMLElement)) continue
+					// the container may be added on its own or inside an already-built subtree (e.g. `.view-content`)
+					const explorerEl = node.matches(EXPLORER_SELECTOR)
+						? node
+						: node.querySelector<HTMLElement>(EXPLORER_SELECTOR)
+					if (explorerEl) {
 						if (!watch) this.disconnectObserver(observer)
-						return onMount(node)
+						return onMount(explorerEl)
 					}
 				}
 			}
